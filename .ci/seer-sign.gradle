@@ -1,0 +1,21 @@
+// Seer 云构建：统一 debug 签名证书
+// GitHub 的 ubuntu runner 每次都是干净环境，AGP 会现场生成一个新的 debug.keystore，
+// 导致每次构建出来的 APK 签名都不一样 —— 用户重装新版本时会直接报「应用未安装」，
+// 必须先卸载旧版（数据全丢）。这里把仓库内的固定证书注入进去，保证同一 App 的
+// 多次构建签名一致，可以正常覆盖升级。
+
+def seerKey = new File(settingsDir, '.ci/debug.keystore')
+
+gradle.allprojects { p ->
+    p.plugins.withId('com.android.application') {
+        if (!seerKey.isFile()) {
+            println "[seer-sign] 未找到 ${seerKey}，退回默认 debug 签名"
+            return
+        }
+        p.android.signingConfigs.debug.storeFile = seerKey
+        p.android.signingConfigs.debug.storePassword = 'android'
+        p.android.signingConfigs.debug.keyAlias = 'androiddebugkey'
+        p.android.signingConfigs.debug.keyPassword = 'android'
+        println "[seer-sign] ${p.name} 使用固定 debug 证书"
+    }
+}
